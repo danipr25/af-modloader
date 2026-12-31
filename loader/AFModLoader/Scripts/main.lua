@@ -2,7 +2,7 @@
 -- It finds the mods in UE4SS's Mods folder (and in the old <game>\mods folder), checks them, and runs each one
 -- right away (so a mod can register its hooks early). The logic lives in the afml_* modules: this file only
 -- connects them to UE4SS.
-local LOADER_VERSION = "0.1.4"
+local LOADER_VERSION = "0.1.5"
 
 local json = require("afml_json")
 local manifest = require("afml_manifest")
