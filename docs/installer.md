@@ -18,10 +18,10 @@ One window, with the AF mark and name in a header band at the top and a footer b
 - **What gets installed** opens a list in the window: the full SHA-256 and the files and folders written (see "Files created or changed"). It never opens a browser.
 - **Enable UE4SS console (for mod developers)**: off by default. On an installed copy it shows what the settings file says now. Changing it takes effect when you click the main button.
 - **Main button** (right, filled with the accent colour) and **Remove...** (next to it, enabled only when it is installed), in the footer. The main button says **Install** when there is no install list from this installer, **Update to X.Y.Z** when the installed version is older than this installer, and **Reinstall** when it is the same, newer, or cannot be compared. Both buttons are disabled while work is running.
-- **Remove...** does not open a dialog: the status area asks `Remove AF Mod Loader and UE4SS from this game?` with `Your mods folder is kept.`, and two buttons, **Remove** and **Cancel**. Focus starts on Cancel. Esc or **Cancel** closes the question. The other buttons, **Browse...** and the folder box are disabled while it is shown.
+- **Remove...** does not open a dialog: the status area asks `Remove AF Mod Loader and UE4SS from this game?` with `Your mods and their data stay in ue4ss\Mods.`, and two buttons, **Remove** and **Cancel**. Focus starts on Cancel. Esc or **Cancel** closes the question. The other buttons, **Browse...** and the folder box are disabled while it is shown.
 - **Progress**: while work is running, a bar and one line with the current step: `Downloading UE4SS (3.2 of 8.7 MB)`, `Checking the download`, `Writing files (12 of 40)`, `Removing files (5 of 30)`. A **Cancel** button is there for Install, Update and Reinstall until the download is verified (nothing in the game folder has changed before that), and closing the window cancels. Remove cannot be cancelled. A cancel shows `Cancelled. The game folder was not changed.` as a normal message, not an error. Once the download is verified and files are being written, the window cannot be closed (except by Windows shutting down).
-- **After a run** the status line keeps its result until you change the folder, start another run or click Check again: the headline `Installed: AF Mod Loader <version> (UE4SS <build>)` with `Next: put mods in the mods folder, then start the game from Steam.`, `Removed` with `Your mods folder was kept.`, `Cancelled` with `The game folder was not changed.`, or the reason it failed (`Could not finish` with the message, or `Something went wrong` with the error for an unexpected one).
-- **Open mods folder** and **Open game folder**: shown whenever the folder is a game folder (also while the game is running or another UE4SS is there). They open the folder in your file manager (Windows Explorer unless you changed it). If the folder does not exist, a message says so (for the mods folder: `The mods folder is created when you install.`). Nothing else is opened.
+- **After a run** the status line keeps its result until you change the folder, start another run or click Check again: the headline `Installed: AF Mod Loader <version> (UE4SS <build>)` with `Next: put mods in ue4ss\Mods (the button below opens it), then start the game from Steam.`, `Removed` with `Your mods and their data were kept in ue4ss\Mods.`, `Cancelled` with `The game folder was not changed.`, or the reason it failed (`Could not finish` with the message, or `Something went wrong` with the error for an unexpected one).
+- **Open Mods folder** (it opens `ue4ss\Mods`) and **Open game folder**: shown whenever the folder is a game folder (also while the game is running or another UE4SS is there). They open the folder in your file manager (Windows Explorer unless you changed it). If the folder does not exist, a message says so (for the Mods folder: `The Mods folder is created when you install.`). Nothing else is opened.
 - **Details** (bottom left): every step in order (URL, both hosts contacted, the hash result, each file written or deleted). **Copy** puts that text on the clipboard.
 
 ### The icon
@@ -39,7 +39,7 @@ One window, with the AF mark and name in a header band at the top and a footer b
    - No other UE4SS: if `dwmapi.dll` or `ue4ss\UE4SS.dll` exists and there is no install list from this installer (below), it refuses to install or remove, and says what to delete by hand.
 3. Downloads the pinned UE4SS zip to a temporary file and checks its size and SHA-256. A mismatch stops the install **before anything in the game folder is touched**. HTTP 404 means GitHub dropped that build: a newer installer is needed.
 4. Writes the **install list** first (every file this install will create, plus any the previous install made), then the files, then rewrites the list with what really exists. If anything stops half way (a crash, a full disk, a power cut), the list is already there, so Install can be run again and Remove still works.
-5. Creates `<game>\mods` and `<game>\mods\.data`.
+5. Creates `ue4ss\Mods\.data` (`ue4ss\Mods` already exists because the loader is in it). It never creates, changes or deletes the old `<game>\mods` folder that 0.1.4 used. If that folder still holds a mod, the installer says the mods still load and where to move them (in the status line for an installed game, and in the details after an install).
 
 If a failure is not one of the above, the window shows the reason. If it happened before any change it says the game folder was not changed; if files were already being written it says to run Install again or Remove.
 
@@ -69,7 +69,7 @@ Inside `<game>`, all relative to `AlchemyFactory\Binaries\Win64\` unless noted:
 | `ue4ss\Mods\shared\...` | UE4SS's `UEHelpers` library, from the download | deleted |
 | `ue4ss\Mods\AFModLoader\...` | The loader (`loader\AFModLoader` in this repository), including an empty `enabled.txt` that makes UE4SS start it. On an update, the files the previous install listed there are deleted first, so files dropped by a newer loader do not stay | deleted |
 | `ue4ss\af-modloader-install.txt` | The install list (below) | deleted |
-| `<game>\mods\` and `<game>\mods\.data\` | Where mods and their data go. Created empty | **kept**: they belong to you |
+| `ue4ss\Mods\.data\` | Where mods keep their data. Created empty. The mods themselves go in `ue4ss\Mods`, next to `AFModLoader` | **kept**, with every mod in `ue4ss\Mods`: they belong to you |
 
 Not installed from the UE4SS zip: its sample mods, `mods.txt`, `mods.json` and `UE4SS_SDK_Backends` (only the Dumpers window uses it). AF Mod Loader never edits `mods.txt`: UE4SS starts the loader because of its `enabled.txt`.
 
@@ -81,19 +81,19 @@ Needs the install list. It deletes only entries that are in the list **and** are
 
 Then it deletes the files UE4SS creates by itself in the ue4ss folder, which the installer did not install (UE4SS.log, imgui.ini, crash_*.dmp). A UE4SS-settings.ini that was already there before the installer is not ours and stays. It removes only the empty folders that held listed files (deepest first, the ue4ss folder last), and deletes the install list last, so if something fails half way Remove can be run again. A folder that cannot be deleted is a warning in the details, not a failure. Anything else in the ue4ss folder (for example files you generated with the Dumpers) stays, and the details list it.
 
-**Kept**: `<game>\mods\` and `<game>\mods\.data\` with everything in them, and the game itself.
+**Kept**: everything in `ue4ss\Mods` that is not listed above (your mods, `.data`, other UE4SS mods), so `ue4ss\Mods` and `ue4ss` stay, and the old `<game>\mods` folder if there is one, and the game itself. The details name what was left in `ue4ss` and say to copy out your mods and `.data` before deleting it.
 
 ## Outside the game folder
 
 - A temporary file in `%TEMP%` for the downloaded zip. It is deleted when the install ends, also on errors.
 - The registry is only **read**: to find Steam (the two keys above), and `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` `AppsUseLightTheme` to follow the Windows light/dark setting.
-- When you click **Open mods folder** or **Open game folder**, the installer asks Windows to open that folder in your file manager (Windows Explorer unless you changed it).
+- When you click **Open Mods folder** or **Open game folder**, the installer asks Windows to open that folder in your file manager (Windows Explorer unless you changed it).
 
 Nothing else: no Start menu or desktop entries, no registry writes, no services, no environment changes, no log file.
 
 ## Removing it by hand
 
-Close the game, then in `<game>\AlchemyFactory\Binaries\Win64\` delete `dwmapi.dll` and the `ue4ss` folder. Delete `<game>\mods` too if you want mods gone. Steam's "Verify integrity of game files" also puts the game back as it was. There is nothing to uninstall in Windows.
+Close the game, then in `<game>\AlchemyFactory\Binaries\Win64\` delete `dwmapi.dll` and the `ue4ss` folder. **First copy your mods and `ue4ss\Mods\.data` out of `ue4ss\Mods`** if you want to keep them, because they live inside the `ue4ss` folder. Delete `<game>\mods` too if it still exists and you want its mods gone. The installer's messages that tell you to delete `ue4ss` by hand say the same. Steam's "Verify integrity of game files" also puts the game back as it was. There is nothing to uninstall in Windows.
 
 ## What is inside the exe
 

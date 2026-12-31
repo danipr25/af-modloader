@@ -42,6 +42,14 @@ Changes from the build's default `UE4SS-settings.ini`: `ConsoleEnabled = 1`, `Gu
 - The build also ships `mods.json` with the same list, but the 1181 `UE4SS.dll` never reads it (searched the binary for the name, ASCII and UTF-16).
 - An empty `enabled.txt` inside the mod folder also enables it, with no `mods.txt` line. Verified in game 2026-10-20: the log shows `Mod 'AFModLoader' has enabled.txt, starting mod.` AF Mod Loader uses this, so it never edits `mods.txt`. Also verified 2026-10-20 with the layout the installer creates, which has no `mods.txt` at all: UE4SS logs `Starting mods (from enabled.txt ...)` and starts the loader, and after Remove no file UE4SS created was left besides its log.
 
+## AF mods in `ue4ss\Mods` (not yet tested in game)
+
+From 0.1.5 AF mods live in `ue4ss\Mods`, next to the loader and other UE4SS mods, and the loader still starts them itself (each UE4SS mod has its own Lua state, so UE4SS cannot start AF mods natively without breaking `AF.require`). Read in the UE4SS source, not yet checked in game:
+
+- UE4SS starts a folder in `Mods` that has `enabled.txt`, and any mod with a `<Name> : 1` line in `mods.txt`. An AF mod with either would also be started by UE4SS, outside the loader. The loader only warns about it (log lines naming the mod); it never edits those files.
+- The loader reaches `ue4ss\Mods` through the `Game` key of `IterateGameDirectories()` (verified above), then `Binaries\Win64\ue4ss\Mods`. It does not follow a custom `ModsFolderPath`.
+- The loader moves its data folder with `io.open` and `os.rename`. Lua's `os.rename` is the C `rename`, which on Windows does not replace an existing file, so the loader deletes the target first (the file was just copied under a `.afml-copy` name and compared). The old files are never deleted.
+
 ## Dumpers
 
 From the UE4SS window, Dumpers tab:
@@ -56,7 +64,7 @@ Both are generated from the running game and belong to the game: never commit th
 Checked with an in-game spike on game 1.1.5023.
 
 - `IterateGameDirectories()` returns the install root: its own `__absolute_path` is the install folder. Its child keys are `Engine`, `Game` and any other folder there, such as `mods`. `Game` is the project folder and its `__name` is `AlchemyFactory`, so always read `__name`, not the key. `__files` lists files, each with `__name` and `__absolute_path`.
-- `io.open` reads and writes files in `<install>/mods/.data` from the game process, and `os.remove` deletes them, with no admin rights.
+- `io.open` reads and writes files in `<install>/mods/.data` (the 0.1.4 data folder) from the game process, and `os.remove` deletes them, with no admin rights.
 - `io.open` fails ("No such file or directory") on a path with non-ASCII characters (tested with a folder named `spike-ñandú`), because UE4SS's Lua uses the ANSI `fopen`. ASCII paths with spaces work.
 - `load(source, chunkname, "t", env)` works, and globals assigned by the chunk stay in `env`.
 - A Lua mod's `main.lua` runs before any game world exists (the game state is not present yet). `RegisterInitGameStatePostHook` fired twice afterwards: once for the menu, then once for the loaded save.

@@ -77,7 +77,7 @@ function runtime.run(mod, deps)
       end
       return result
     end
-    local chunk, problem = load(stripBom(source), "@mods/" .. mod.folder .. "/" .. relPath, "t", env)
+    local chunk, problem = load(stripBom(source), "@" .. mod.folder .. "/" .. relPath, "t", env)
     if not chunk then
       error(problem, 0)
     end
@@ -152,7 +152,7 @@ function runtime.run(mod, deps)
   if not text then
     return nil, "cannot read " .. mod.entrypoint .. ": " .. tostring(readProblem)
   end
-  local chunk, loadProblem = load(stripBom(text), "@mods/" .. mod.folder .. "/" .. mod.entrypoint, "t", env)
+  local chunk, loadProblem = load(stripBom(text), "@" .. mod.folder .. "/" .. mod.entrypoint, "t", env)
   if not chunk then
     return nil, loadProblem
   end

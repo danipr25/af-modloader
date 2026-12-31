@@ -22,7 +22,14 @@ namespace AFModLoader.Installer.Core
 
         public string Win64 { get; }
 
+        /// <summary>Where mods go: UE4SS's own Mods folder (AF Mod Loader loads them from there).</summary>
         public string ModsDir
+        {
+            get { return Path.Combine(Win64, "ue4ss", "Mods"); }
+        }
+
+        /// <summary>The folder 0.1.4 and earlier used for mods. Still read by the loader, never created or deleted here.</summary>
+        public string OldModsDir
         {
             get { return Path.Combine(Root, "mods"); }
         }
@@ -164,7 +171,7 @@ namespace AFModLoader.Installer.Core
         /// <summary>The installer never follows links: these folders must be real folders if they exist.</summary>
         public void EnsureNoLinks()
         {
-            foreach (string relative in new[] { "ue4ss", "ue4ss/Mods", "ue4ss/Mods/shared", "ue4ss/Mods/AFModLoader" })
+            foreach (string relative in new[] { "ue4ss", "ue4ss/Mods", "ue4ss/Mods/shared", "ue4ss/Mods/AFModLoader", "ue4ss/Mods/.data" })
             {
                 string path = PathRules.Resolve(Win64, relative);
                 if (Directory.Exists(path) && IsReparsePoint(path))
