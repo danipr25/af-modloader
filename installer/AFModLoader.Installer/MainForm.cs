@@ -382,7 +382,7 @@ namespace AFModLoader.Installer
                 + "  ue4ss\\ (UE4SS, its settings file and its UEHelpers library)\r\n"
                 + "  ue4ss\\Mods\\AFModLoader\\ (the loader)\r\n"
                 + "  ue4ss\\af-modloader-install.txt (the list of these files)\r\n\r\n"
-                + "Also in the game folder: mods and mods\\.data, created empty. Remove keeps them.\r\n"
+                + "Also ue4ss\\Mods\\.data, created empty (mods and their data go in ue4ss\\Mods). Remove keeps them.\r\n"
                 + "Outside the game folder: a temporary download file, deleted when the install ends.",
                 Fonts.Mono,
                 true);
@@ -402,11 +402,11 @@ namespace AFModLoader.Installer
 
             folderButtons.AutoSize = true;
             folderButtons.Visible = false;
-            MakeButton(modsFolderButton, "Open &mods folder", false).Margin = new Padding(0, 0, Px(8), 0);
+            MakeButton(modsFolderButton, "Open &Mods folder", false).Margin = new Padding(0, 0, Px(8), 0);
             MakeButton(gameFolderButton, "Open &game folder", false);
             modsFolderButton.Click += (s, e) => OpenFolder(
                 status == null ? null : status.ModsDir,
-                "The mods folder is created when you install.");
+                "The Mods folder is created when you install.");
             gameFolderButton.Click += (s, e) => OpenFolder(
                 status == null ? null : status.Root,
                 "The game folder does not exist any more. Choose it again.");
@@ -859,7 +859,7 @@ namespace AFModLoader.Installer
             else if (outcome == Outcome.Installed && result.Kind == StatusKind.Installed)
             {
                 notice = result.Title;
-                noticeDetail = "Next: put mods in the mods folder, then start the game from Steam.";
+                noticeDetail = "Next: put mods in ue4ss\\Mods (the button below opens it), then start the game from Steam.";
             }
             else if (outcome == Outcome.Cancelled)
             {
@@ -869,7 +869,7 @@ namespace AFModLoader.Installer
             else if (outcome == Outcome.Removed && result.Kind == StatusKind.NotInstalled)
             {
                 notice = "Removed";
-                noticeDetail = "Your mods folder was kept.";
+                noticeDetail = "Your mods and their data were kept in ue4ss\\Mods.";
             }
 
             if (!focusSet && installButton.Enabled)
@@ -894,7 +894,7 @@ namespace AFModLoader.Installer
             if (confirming)
             {
                 severity = Severity.Warning;
-                SetStatusText("Remove AF Mod Loader and UE4SS from this game?", "Your mods folder is kept.");
+                SetStatusText("Remove AF Mod Loader and UE4SS from this game?", "Your mods and their data stay in ue4ss\\Mods.");
             }
             else if (noticeIsError && notice != null)
             {

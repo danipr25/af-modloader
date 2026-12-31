@@ -1,15 +1,15 @@
 # AF Mod Loader
 
-A mod loader for **Alchemy Factory**. Install it once, then put mods in a `mods` folder inside the game folder and start the game from Steam as usual. It runs on [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) (MIT), which the installer downloads from its official GitHub release. UE4SS is not included in this repository.
+A mod loader for **Alchemy Factory**. Install it once, then put mods in UE4SS's `Mods` folder (`<game>\AlchemyFactory\Binaries\Win64\ue4ss\Mods`) and start the game from Steam as usual. It runs on [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) (MIT), which the installer downloads from its official GitHub release. UE4SS is not included in this repository.
 
-Unofficial fan project. Alchemy Factory belongs to its developers. Status: version 0.1.4. See the [changelog](CHANGELOG.md).
+Unofficial fan project. Alchemy Factory belongs to its developers. Status: version 0.1.5. See the [changelog](CHANGELOG.md).
 
 ## Install
 
 1. Download `AFModLoader-Installer-<version>.exe` from [Releases](https://github.com/danipr25/af-modloader/releases) and close the game.
 2. Run it. It finds the game in your Steam libraries, or you pick the folder with `...`.
-3. Click **Install**. It downloads UE4SS, checks its SHA-256 (it shows the URL and the hash first), installs the loader and creates `<game>\mods`.
-4. Put mods in `<game>\mods`, one folder per mod.
+3. Click **Install**. It downloads UE4SS, checks its SHA-256 (it shows the URL and the hash first), installs the loader and creates `ue4ss\Mods\.data` (where mods keep their data).
+4. Put mods in `<game>\AlchemyFactory\Binaries\Win64\ue4ss\Mods`, one folder per mod. The installer's **Open Mods folder** button opens it.
 
 Every release lists the SHA-256 of its files in `SHA256SUMS.txt`, and GitHub Actions builds the files and attests them. To check a download, run `Get-FileHash -Algorithm SHA256 <file>` and compare, or use the [GitHub CLI](https://cli.github.com/):
 
@@ -17,7 +17,15 @@ Every release lists the SHA-256 of its files in `SHA256SUMS.txt`, and GitHub Act
 gh attestation verify <file> --repo danipr25/af-modloader --signer-workflow danipr25/af-modloader/.github/workflows/release.yml
 ```
 
-To uninstall, run the installer again and click **Remove**. It deletes only what it installed and keeps `mods`.
+To uninstall, run the installer again and click **Remove**. It deletes only what it installed and keeps `ue4ss\Mods` with your mods and their data. If you delete the `ue4ss` folder by hand instead, first copy your mods and the `.data` folder out of `ue4ss\Mods`.
+
+### Coming from 0.1.4 or earlier (the `<game>\mods` folder)
+
+Up to 0.1.4 mods went in `<game>\mods`. That folder is still read: the mods in it load as before, and the log says so, but move them to `ue4ss\Mods` when you can. Nothing is deleted or moved for you. If a mod has the same id in both places, the one in `ue4ss\Mods` loads and the old one is skipped (the log says which).
+
+The data the mods keep (`<game>\mods\.data`) is copied to `ue4ss\Mods\.data` the first time the game starts, and the old files stay where they are. The loader marks the move with a file called `af-modloader-data-moved.txt` in both `.data` folders. If the copy fails for any reason, that session keeps using the old folder, the log says what failed and the copy is tried again next time. Files with accents in the name and subfolders cannot be copied: the log lists them so you can move them by hand. If you go back to 0.1.4, it only loads mods from `<game>\mods` and uses `<game>\mods\.data` again, and what the mods saved in between is not picked up when you return.
+
+Two things UE4SS does with its own `Mods` folder that matter for AF mods: do not put an `enabled.txt` in an AF mod (the loader starts it, and UE4SS would start it too), and do not give an AF mod a line set to `1` in `ue4ss\Mods\mods.txt`. The loader never edits those files and warns in the log when it sees either. A custom `ModsFolderPath` in `UE4SS-settings.ini` is not supported for AF mods.
 
 ### Manual install (UE4SS already installed)
 
@@ -25,10 +33,10 @@ If you already run UE4SS on this game, installed without this installer, you can
 
 1. Close the game.
 2. Download `AFModLoader-<version>.zip` from [Releases](https://github.com/danipr25/af-modloader/releases) (from 0.1.4 on) and extract it into `<game>\AlchemyFactory\Binaries\Win64\ue4ss\Mods`, so you get `ue4ss\Mods\AFModLoader\enabled.txt`. The empty `enabled.txt` makes UE4SS start it; there is nothing to add to `mods.txt`.
-3. Create the folders `<game>\mods` and `<game>\mods\.data`. The loader does not create them, and without `mods` it loads nothing (the UE4SS log says `mods folder not found`).
-4. Put mods in `<game>\mods`, one folder per mod.
+3. Create the folder `ue4ss\Mods\.data` (an empty folder named `.data` next to `AFModLoader`). The loader cannot create folders: without it the log says `the folder ... does not exist` and mods that save data cannot write.
+4. Put mods in `ue4ss\Mods`, one folder per mod, next to `AFModLoader`.
 
-The loader is tested with the UE4SS build the installer pins (`UE4SS_v3.0.1-1181-g83330635`, experimental). It was checked in game on 2026-10-24 with that build extracted by hand, sample mods included. Other builds may work but are not tested. To uninstall, delete `ue4ss\Mods\AFModLoader`; `<game>\mods` is yours to keep or delete. The installer does not take over a UE4SS it did not install: it stops and says so.
+The loader is tested with the UE4SS build the installer pins (`UE4SS_v3.0.1-1181-g83330635`, experimental). It was checked in game on 2026-10-24 with that build extracted by hand, sample mods included. Other builds may work but are not tested. To uninstall, delete `ue4ss\Mods\AFModLoader`; `ue4ss\Mods` also holds your mods and `.data`, so keep or delete those as you like. The installer does not take over a UE4SS it did not install: it stops and says so.
 
 The installer needs no administrator rights and writes nothing to the registry (it only reads it, to find Steam and to follow the Windows light/dark setting). It stops if another UE4SS is already installed. It is not code-signed yet, so Windows SmartScreen may warn about it. Every file it touches is listed in [docs/installer.md](docs/installer.md).
 

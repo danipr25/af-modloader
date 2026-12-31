@@ -1,11 +1,13 @@
 -- AF Mod Loader entry point. UE4SS runs this when the game starts, before any world exists.
--- It finds the mods in the game's "mods" folder, checks them, and runs each one right away (so a mod can register
--- its hooks early). The logic lives in the afml_* modules: this file only connects them to UE4SS.
-local LOADER_VERSION = "0.1.4"
+-- It finds the mods in UE4SS's Mods folder (and in the old <game>\mods folder), checks them, and runs each one
+-- right away (so a mod can register its hooks early). The logic lives in the afml_* modules: this file only
+-- connects them to UE4SS.
+local LOADER_VERSION = "0.1.5"
 
 local json = require("afml_json")
 local manifest = require("afml_manifest")
 local discover = require("afml_discover")
+local dataFolder = require("afml_data")
 local resolve = require("afml_resolve")
 local runtime = require("afml_runtime")
 
@@ -22,6 +24,25 @@ local function readFile(path)
   file:close()
   return text
 end
+
+-- The file functions afml_data uses to move mod data. Each returns true, or nil and a message.
+local function writeFile(path, text)
+  local file, problem = io.open(path, "wb")
+  if not file then
+    return nil, problem
+  end
+  local ok, writeProblem = file:write(text)
+  local closed, closeProblem = file:close()
+  if not ok then
+    return nil, writeProblem
+  end
+  if not closed then
+    return nil, closeProblem
+  end
+  return true
+end
+
+local dataFiles = { read = readFile, write = writeFile, remove = os.remove, rename = os.rename }
 
 -- What a player can do about a skipped mod.
 local function adviceFor(entry)
@@ -86,10 +107,25 @@ local function main()
   for _, note in ipairs(found.notes) do
     log(note)
   end
+  if found.modsTxt then
+    local text = readFile(found.modsTxt)
+    for _, note in ipairs(text and discover.modsTxtNotes(text, found.candidates) or {}) do
+      log(note)
+    end
+  end
+  local dataResult = dataFolder.sync(found.data, dataFiles)
+  for _, message in ipairs(dataResult.messages) do
+    log("data: " .. message)
+  end
   local candidates, skipped = readManifests(found)
   for _, entry in ipairs(found.skipped) do
     log("skipped " .. entry.folder .. ": " .. entry.reason)
     skipped[#skipped + 1] = { folder = entry.folder, kind = "folder", reason = entry.reason, advice = entry.advice }
+  end
+  local shadowed
+  candidates, shadowed = resolve.dropShadowed(candidates)
+  for _, note in ipairs(shadowed) do
+    log(note)
   end
   local order, unresolved = resolve.resolve(candidates, LOADER_VERSION)
   for _, entry in ipairs(unresolved) do
@@ -104,7 +140,7 @@ local function main()
     globals = _G,
     json = json,
     loaderVersion = LOADER_VERSION,
-    dataDir = found.dataDir,
+    dataDir = dataResult.dir,
     exports = exports,
     unloadHandlers = unloadHandlers,
   }
