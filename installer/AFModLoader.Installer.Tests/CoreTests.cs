@@ -129,7 +129,7 @@ namespace AFModLoader.Installer.Tests
                 GameStatus before = installer.Inspect(game.Root);
                 Assert.Equal(InstallAction.Install, before.Action);
                 Assert.Equal(game.Root, before.Root);
-                Assert.Equal(Path.Combine(game.Root, "mods"), before.ModsDir);
+                Assert.Equal(Path.Combine(game.Win64, "ue4ss", "Mods"), before.ModsDir);
 
                 installer.Install(game.Root, false);
                 Assert.Equal(InstallAction.Reinstall, installer.Inspect(game.Root).Action);
@@ -181,7 +181,8 @@ namespace AFModLoader.Installer.Tests
                 Assert.Contains("AlchemyFactory/Binaries/Win64/ue4ss/Mods/shared/UEHelpers/UEHelpers.lua", files);
                 Assert.Contains("AlchemyFactory/Binaries/Win64/ue4ss/Mods/AFModLoader/enabled.txt", files);
                 Assert.Contains("AlchemyFactory/Binaries/Win64/ue4ss/af-modloader-install.txt", files);
-                Assert.True(Directory.Exists(Path.Combine(game.Root, "mods", ".data")));
+                Assert.True(Directory.Exists(Path.Combine(game.Win64, "ue4ss", "Mods", ".data")));
+                Assert.False(Directory.Exists(Path.Combine(game.Root, "mods")));
                 Assert.DoesNotContain(files, f => f.Contains("mods.txt") || f.Contains("BPML") || f.Contains("SDK_Backends"));
                 Assert.Equal(0, new FileInfo(Path.Combine(game.Win64, "ue4ss", "Mods", "AFModLoader", "enabled.txt")).Length);
                 Assert.Equal(StatusKind.Installed, installer.Inspect(game.Root).Kind);
@@ -189,7 +190,8 @@ namespace AFModLoader.Installer.Tests
                 // UE4SS writes some files of its own while the game runs.
                 File.WriteAllText(Path.Combine(game.Win64, "ue4ss", "UE4SS.log"), "log");
                 File.WriteAllText(Path.Combine(game.Win64, "ue4ss", "crash_2026.dmp"), "dump");
-                File.WriteAllText(Path.Combine(game.Root, "mods", ".data", "mine.json"), "{}");
+                File.WriteAllText(Path.Combine(game.Win64, "ue4ss", "Mods", ".data", "mine.json"), "{}");
+                File.WriteAllText(Path.Combine(game.Win64, "ue4ss", "Mods", "my-mod.txt"), "mod");
 
                 installer.Remove(game.Root);
 
@@ -197,10 +199,31 @@ namespace AFModLoader.Installer.Tests
                     new[]
                     {
                         "AlchemyFactory/Binaries/Win64/" + GameFolder.ExeName,
-                        "mods/.data/mine.json",
+                        "AlchemyFactory/Binaries/Win64/ue4ss/Mods/.data/mine.json",
+                        "AlchemyFactory/Binaries/Win64/ue4ss/Mods/my-mod.txt",
                     },
                     game.Files());
                 Assert.Equal(StatusKind.NotInstalled, installer.Inspect(game.Root).Kind);
+            }
+        }
+
+        [Fact]
+        public void OldModsFolder_IsReportedAndNeverTouched()
+        {
+            using (var game = new FakeGame())
+            {
+                string old = Path.Combine(game.Root, "mods");
+                Directory.CreateDirectory(Path.Combine(old, "some-mod"));
+                File.WriteAllText(Path.Combine(old, "some-mod", "mod.json"), "{}");
+                var log = new List<string>();
+                var installer = Fakes.Installer(Fakes.Ue4ssZip(), log);
+
+                installer.Install(game.Root, false);
+
+                Assert.Contains(log, line => line.Contains("still load") && line.Contains(old));
+                Assert.Contains("still load", installer.Inspect(game.Root).Detail);
+                installer.Remove(game.Root);
+                Assert.True(File.Exists(Path.Combine(old, "some-mod", "mod.json")));
             }
         }
 
@@ -322,7 +345,7 @@ namespace AFModLoader.Installer.Tests
                 Assert.Throws<InstallerException>(() => new ModLoaderInstaller(Fakes.Options(slip), null, null).Install(game.Root, false));
 
                 Assert.Equal(before, game.Files());
-                Assert.False(Directory.Exists(Path.Combine(game.Root, "mods")));
+                Assert.False(Directory.Exists(Path.Combine(game.Win64, "ue4ss")));
             }
         }
 
@@ -394,7 +417,9 @@ namespace AFModLoader.Installer.Tests
                 Assert.True(File.Exists(absolute));
                 Assert.True(File.Exists(Path.Combine(game.Win64, GameFolder.ExeName)));
                 Assert.False(File.Exists(Path.Combine(game.Win64, "dwmapi.dll")));
-                Assert.False(Directory.Exists(Path.Combine(game.Win64, "ue4ss")));
+                // UE4SS's Mods folder stays: it is where the player's mods and data live (here only the empty .data).
+                Assert.Empty(Directory.GetFiles(Path.Combine(game.Win64, "ue4ss"), "*", SearchOption.AllDirectories));
+                Assert.True(Directory.Exists(Path.Combine(game.Win64, "ue4ss", "Mods", ".data")));
             }
         }
 

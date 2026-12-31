@@ -8,11 +8,11 @@ Run it from the repository root, with the game closed.
 
   game folder       Alchemy Factory install folder. Default: the AF_GAME_DIR environment variable, then
                     C:\Program Files (x86)\Steam\steamapps\common\Alchemy Factory
-  --with-samples    Also copy the sample mods from tests/fixtures/mods into <game>\mods
-  --remove-samples  Remove those sample mods from <game>\mods (and nothing else), then stop
+  --with-samples    Also copy the sample mods from tests/fixtures/mods into ue4ss\Mods (inside the game folder)
+  --remove-samples  Remove those sample mods from ue4ss\Mods and from the old <game>\mods (and nothing else), then stop
 
 It replaces <game>\AlchemyFactory\Binaries\Win64\ue4ss\Mods\AFModLoader with loader/AFModLoader, adds an empty
-enabled.txt there, and creates <game>\mods\.data. It does not touch mods.txt or mods.json. UE4SS must already be
+enabled.txt there, and creates ue4ss\Mods\.data. It does not touch mods.txt or mods.json. UE4SS must already be
 installed.]]
 
 local STEAM_DEFAULT = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Alchemy Factory"
@@ -56,20 +56,20 @@ local function isRunning(exe)
 end
 
 -- cmd.exe loops over the sample folders itself: names with accents do not survive a trip through Lua.
--- The command removes <game>\mods\<folder name> only for folders that exist in tests/fixtures/mods.
+-- The command removes <mods folder>\<folder name> only for folders that exist in tests/fixtures/mods.
 local function samplesCommand(modsDir, action)
   local target = '"' .. modsDir .. "\\%~nxD" .. '"'
   local loop = '@for /d %D in ("' .. SAMPLES .. '\\*") do '
   return loop .. "@if exist " .. target .. " (@echo " .. action .. " %~nxD & @rmdir /S /Q " .. target .. ")"
 end
 
--- Exits with an error if any sample folder is still in <game>\mods (rmdir can fail half way and still report 0).
+-- Exits with an error if any sample folder is still in the mods folder (rmdir can fail half way and still report 0).
 local function samplesGoneCommand(modsDir)
   local loop = '@for /d %D in ("' .. SAMPLES .. '\\*") do '
   return loop .. '@if exist "' .. modsDir .. '\\%~nxD" exit 1'
 end
 
--- Removes the same-named sample folders from <game>\mods and checks that they are really gone.
+-- Removes the same-named sample folders from a mods folder and checks that they are really gone.
 local function removeOldSamples(modsDir, action)
   run(samplesCommand(modsDir, action), "removing the old samples")
   run(samplesGoneCommand(modsDir), "removing the old samples (a folder could not be deleted: is a file in it open?)")
@@ -112,12 +112,17 @@ if not hasUe4ss then
   fail("UE4SS is not installed in " .. win64 .. ". Install UE4SS first")
 end
 
-local modsDir = gameDir .. "\\mods"
-assert(modsDir:lower():sub(-5) == "\\mods", "the samples must go inside the game's mods folder")
+local modsDir = ue4ss .. "\\Mods"
+assert(modsDir:lower():sub(-5) == "\\mods", "the samples must go inside UE4SS's Mods folder")
+local oldModsDir = gameDir .. "\\mods" -- where 0.1.4 and earlier looked for mods
 
 if removeSamples then
   say("Removing the sample mods from " .. modsDir)
   removeOldSamples(modsDir, "Removing sample")
+  if dirExists(oldModsDir) then
+    say("Removing the sample mods from " .. oldModsDir)
+    removeOldSamples(oldModsDir, "Removing sample")
+  end
   say("Done.")
   os.exit(0)
 end
@@ -148,6 +153,9 @@ end
 if withSamples then
   say("Adding the sample mods to " .. modsDir .. " (same-named folders are replaced)")
   removeOldSamples(modsDir, "Replacing sample")
+  if dirExists(oldModsDir) then
+    removeOldSamples(oldModsDir, "Removing old sample") -- older dev installs left samples here
+  end
   run('xcopy "' .. SAMPLES .. '" "' .. modsDir .. '" /E /I /Y /Q', "copying the samples")
 end
 

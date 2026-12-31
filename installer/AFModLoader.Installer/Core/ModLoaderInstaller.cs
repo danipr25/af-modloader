@@ -51,7 +51,7 @@ namespace AFModLoader.Installer.Core
         /// <summary>The game folder that was inspected, when it is a game folder (null when it is not).</summary>
         public string Root { get; set; }
 
-        /// <summary>The mods folder of that game (it may not exist yet).</summary>
+        /// <summary>The mods folder of that game, inside UE4SS's Mods folder (it may not exist yet).</summary>
         public string ModsDir { get; set; }
 
         /// <summary>Install when there is no install list, Update when this installer is newer, else Reinstall.</summary>
@@ -176,7 +176,7 @@ namespace AFModLoader.Installer.Core
                         game,
                         "The install list cannot be read",
                         "The installer will not touch this game. Delete dwmapi.dll and the ue4ss folder in " + game.Win64
-                        + " by hand to start clean.");
+                        + " by hand to start clean" + TakeOutMods + ".");
                 }
             }
             else
@@ -220,6 +220,11 @@ namespace AFModLoader.Installer.Core
             {
                 status.Kind = StatusKind.Installed;
                 status.Title = "Installed: AF Mod Loader " + manifest.InstallerVersion + " (UE4SS " + manifest.Ue4ssBuild + ")";
+                // An older loader does not read the new folder yet: say it only once this version is installed.
+                if (ChooseAction(manifest.InstallerVersion, options.Version) != InstallAction.Update && HasOldMods(game))
+                {
+                    status.Detail = OldModsNote(game);
+                }
             }
             else
             {
@@ -293,7 +298,8 @@ namespace AFModLoader.Installer.Core
         private static string ForeignDetail(string found, GameFolder game)
         {
             return "Found " + found.Substring(game.Win64.Length).TrimStart('\\') + " in " + game.Win64 + ", and this installer never changes it. "
-                + "To use AF Mod Loader, delete dwmapi.dll and the ue4ss folder there by hand, then run Install again.";
+                + "To use AF Mod Loader, delete dwmapi.dll and the ue4ss folder there by hand" + TakeOutMods
+                + ", then run Install again.";
         }
 
         private static string ForeignMessage(string found, GameFolder game)
@@ -356,6 +362,31 @@ namespace AFModLoader.Installer.Core
 
             progress(100);
             Say("Done. AF Mod Loader is installed. Put mods in " + game.ModsDir);
+            if (HasOldMods(game))
+            {
+                Say(OldModsNote(game));
+            }
+        }
+
+        private const string TakeOutMods = " (first copy your mods and the .data folder out of ue4ss\\Mods if you want to keep them)";
+
+        /// <summary>True when the folder 0.1.4 used for mods still holds a mod folder.</summary>
+        private static bool HasOldMods(GameFolder game)
+        {
+            try
+            {
+                return Directory.Exists(game.OldModsDir)
+                    && Directory.GetDirectories(game.OldModsDir).Any(d => !Path.GetFileName(d).StartsWith(".", StringComparison.Ordinal));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        private static string OldModsNote(GameFolder game)
+        {
+            return "Mods in " + game.OldModsDir + " still load. Move them to " + game.ModsDir + " when you can.";
         }
 
         private void Say(string message)
@@ -373,7 +404,7 @@ namespace AFModLoader.Installer.Core
                     throw new InstallerException(
                         "The install list (" + InstallManifest.PathIn(game.Win64) + ") cannot be read, so the installer "
                         + "will not touch this game. Delete dwmapi.dll and the ue4ss folder in " + game.Win64
-                        + " by hand, then run Install again.");
+                        + " by hand" + TakeOutMods + ", then run Install again.");
                 }
 
                 Say("Found an earlier install: AF Mod Loader " + manifest.InstallerVersion + ", UE4SS " + manifest.Ue4ssBuild + ".");
@@ -506,7 +537,7 @@ namespace AFModLoader.Installer.Core
                     "These files are already in the game and were not installed by this installer: "
                     + string.Join(", ", unknown.Take(8)) + (unknown.Count > 8 ? ", ..." : string.Empty)
                     + ". Another UE4SS or leftovers from an earlier try? Nothing was changed. Delete dwmapi.dll and the ue4ss "
-                    + "folder in " + game.Win64 + " by hand, then run Install again.");
+                    + "folder in " + game.Win64 + " by hand" + TakeOutMods + ", then run Install again.");
             }
 
             // 1. The manifest first, listing everything this install may create plus everything the last one made, so an
@@ -580,7 +611,7 @@ namespace AFModLoader.Installer.Core
                 }
             }
 
-            // 5. Where mods go. These are never removed.
+            // 5. Where mods and their data go (inside UE4SS's Mods folder). These are never removed.
             Directory.CreateDirectory(Path.Combine(game.ModsDir, ".data"));
             Say("Mods folder ready: " + game.ModsDir);
 
@@ -603,7 +634,7 @@ namespace AFModLoader.Installer.Core
                 {
                     throw new InstallerException(
                         "UE4SS is in this game (found " + found + ") but this installer did not put it there, so it will not "
-                        + "remove it. To remove it by hand, delete dwmapi.dll and the ue4ss folder in " + game.Win64 + ".");
+                        + "remove it. To remove it by hand, delete dwmapi.dll and the ue4ss folder in " + game.Win64 + TakeOutMods + ".");
                 }
 
                 throw new InstallerException("Nothing to remove: AF Mod Loader is not installed in this game.");
@@ -614,7 +645,7 @@ namespace AFModLoader.Installer.Core
             {
                 throw new InstallerException(
                     "The install list (" + InstallManifest.PathIn(game.Win64) + ") cannot be read, so nothing was deleted. "
-                    + "To remove everything by hand, delete dwmapi.dll and the ue4ss folder in " + game.Win64 + ".");
+                    + "To remove everything by hand, delete dwmapi.dll and the ue4ss folder in " + game.Win64 + TakeOutMods + ".");
             }
 
             // Check every entry before the first delete: a link anywhere refuses the whole removal.
@@ -683,13 +714,15 @@ namespace AFModLoader.Installer.Core
             if (Directory.Exists(ue4ss))
             {
                 string[] left = Directory.GetFileSystemEntries(ue4ss).Select(Path.GetFileName).ToArray();
+                bool keepsMods = left.Any(n => string.Equals(n, "Mods", StringComparison.OrdinalIgnoreCase));
                 Say("Left in " + ue4ss + " (not installed by this installer): " + string.Join(", ", left)
-                    + ". Delete them by hand if you want the folder gone.");
+                    + ". Delete them by hand if you want the folder gone"
+                    + (keepsMods ? ", after copying out your mods and the .data folder from Mods" : string.Empty) + ".");
             }
 
             progress(100);
             Say("Done. AF Mod Loader is removed" + (skipped > 0 ? " (" + skipped + " odd entries skipped)" : string.Empty)
-                + ". Your mods folder was kept: " + game.ModsDir);
+                + ". Your mods and their data were kept in " + game.ModsDir);
         }
 
         private static bool IsManaged(GameFolder game, string entry)

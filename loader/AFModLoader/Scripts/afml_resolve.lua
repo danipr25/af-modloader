@@ -14,6 +14,33 @@ local function sortedKeys(tbl)
   return keys
 end
 
+-- A mod in the old place (candidate.place == "old") whose id is also used in the new place does not load: the new one
+-- wins. Run it after the manifests are read and before resolve(), which would skip both as duplicates.
+-- Returns the candidates that stay and a note for each one dropped.
+function resolve.dropShadowed(candidates)
+  local inNew = {}
+  for _, candidate in ipairs(candidates) do
+    if candidate.place ~= "old" then
+      inNew[candidate.manifest.id] = candidate.folder
+    end
+  end
+  local kept, notes = {}, {}
+  for _, candidate in ipairs(candidates) do
+    local winner = candidate.place == "old" and inNew[candidate.manifest.id]
+    if winner then
+      notes[#notes + 1] = candidate.folder
+        .. ' is not loaded: the mod "'
+        .. candidate.manifest.id
+        .. '" is also in ue4ss\\Mods\\'
+        .. winner
+        .. ", and that copy is used. Delete the old one"
+    else
+      kept[#kept + 1] = candidate
+    end
+  end
+  return kept, notes
+end
+
 -- candidates: list of { manifest, folder }. Returns order (candidates in load order) and
 -- skipped (list of { folder, id, reason, kind }). kind is one of "duplicate", "missing", "version",
 -- "skipped-dependency" or "cycle". For "missing", "version" and "skipped-dependency" the entry also has

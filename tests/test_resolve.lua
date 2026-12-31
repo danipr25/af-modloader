@@ -99,5 +99,25 @@ return {
       lu.assertStrContains(skipped[1].reason, "second")
       lu.assertEquals(skipped[1].kind, "duplicate")
     end,
+
+    testNewPlaceWinsOverTheOldOneForTheSameId = function()
+      local newMod = mod("shared-id")
+      newMod.folder = "shared-id"
+      local oldMod = mod("shared-id")
+      oldMod.folder = "mods/other-name"
+      oldMod.place = "old"
+      local oldOnly = mod("only-old")
+      oldOnly.place = "old"
+      local kept, notes = resolve.dropShadowed({ newMod, oldMod, oldOnly })
+      lu.assertEquals(#notes, 1)
+      lu.assertStrContains(notes[1], "mods/other-name")
+      lu.assertStrContains(notes[1], "ue4ss\\Mods\\shared-id")
+      -- Through resolve: the new one loads (without the drop, both would be skipped as duplicates).
+      local order, skipped = resolve.resolve(kept, "0.1.0")
+      lu.assertEquals(ids(order), { "only-old", "shared-id" })
+      lu.assertEquals(skipped, {})
+      local _, bothSkipped = resolve.resolve({ newMod, oldMod }, "0.1.0")
+      lu.assertEquals(#bothSkipped, 2)
+    end,
   },
 }
