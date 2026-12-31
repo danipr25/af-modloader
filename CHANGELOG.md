@@ -2,7 +2,7 @@
 
 All notable changes to AF Mod Loader. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). While the version is 0.x, a new minor version may break mods and says how here.
 
-## [Unreleased]
+## [0.1.5] - 2026-12-31
 
 Mods now go in UE4SS's own `Mods` folder, `<game>\AlchemyFactory\Binaries\Win64\ue4ss\Mods`, instead of `<game>\mods`. Mods and data from 0.1.4 keep working where they are. Tools that read `<game>\mods\.data` directly must look in `ue4ss\Mods\.data`.
 
